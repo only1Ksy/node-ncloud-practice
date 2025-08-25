@@ -1,0 +1,15 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "Dev: Node server",
+      "program": "${workspaceFolder}/server.js",
+      "runtimeArgs": ["--inspect"],
+      "env": { "PORT": "8000" },
+      "console": "integratedTerminal",
+      "skipFiles": ["<node_internals>/**"]
+    }
+  ]
+}

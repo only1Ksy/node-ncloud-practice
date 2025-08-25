@@ -1,0 +1,60 @@
+{
+  "version": "2.0.0",
+  "inputs": [
+    {
+      "id": "REGISTRY",
+      "type": "promptString",
+      "description": "NCP Registry 도메인",
+      "default": "myreg.kr.ncr.ntruss.com"
+    }
+  ],
+  "tasks": [
+    {
+      "label": "01: npm install",
+      "type": "shell",
+      "command": "npm ci",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "02: docker build",
+      "type": "shell",
+      "command": "docker build -t contest-node:1.0 .",
+      "options": { "cwd": "${workspaceFolder}" },
+      "dependsOn": ["01: npm install"]
+    },
+    {
+      "label": "03: docker login (NCP)",
+      "type": "shell",
+      "command": "docker login -u \"$NCLOUD_ACCESS_KEY\" ${input:REGISTRY}",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "04: docker tag & push",
+      "type": "shell",
+      "command": "docker tag contest-node:1.0 ${input:REGISTRY}/contest/contest-node:1.0 && docker push ${input:REGISTRY}/contest/contest-node:1.0",
+      "options": { "cwd": "${workspaceFolder}" },
+      "dependsOn": ["02: docker build", "03: docker login (NCP)"]
+    },
+    {
+      "label": "05: kubectl namespace & pull-secret",
+      "type": "shell",
+      "command": "kubectl --kubeconfig kubeconfig.yaml create ns contest --dry-run=client -o yaml | kubectl --kubeconfig kubeconfig.yaml apply -f - && kubectl --kubeconfig kubeconfig.yaml -n contest delete secret ncp-regcred --ignore-not-found && kubectl --kubeconfig kubeconfig.yaml -n contest create secret docker-registry ncp-regcred --docker-server=${input:REGISTRY} --docker-username=$NCLOUD_ACCESS_KEY --docker-password=$NCLOUD_SECRET_KEY",
+      "options": { "cwd": "${workspaceFolder}" }
+    },
+    {
+      "label": "06: kubectl apply (deploy+svc)",
+      "type": "shell",
+      "command": "kubectl --kubeconfig kubeconfig.yaml apply -f k8s/k8s-node.yaml && kubectl --kubeconfig kubeconfig.yaml -n contest get svc contest-node-svc",
+      "options": { "cwd": "${workspaceFolder}" },
+      "dependsOn": ["05: kubectl namespace & pull-secret"]
+    },
+    {
+      "label": "99: get EXTERNAL-IP (watch)",
+      "type": "shell",
+      "command": "kubectl --kubeconfig kubeconfig.yaml -n contest get svc contest-node-svc -w",
+      "options": { "cwd": "${workspaceFolder}" }
+    }
+  ]
+}

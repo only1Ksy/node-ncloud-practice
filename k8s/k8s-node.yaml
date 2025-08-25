@@ -1,0 +1,50 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: contest-node
+  namespace: contest
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: contest-node }
+  template:
+    metadata:
+      labels: { app: contest-node }
+    spec:
+      imagePullSecrets:
+        - name: ncp-regcred
+      containers:
+        - name: app
+          image: reg-test-kpass.kr.ncr.ntruss.com/contest/contest-node:1.1 # 예: myreg.kr.ncr.ntruss.com/contest/contest-node:1.0
+          ports:
+            - containerPort: 8000
+          env:
+            - name: PORT
+              value: "8000"
+          readinessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests: { cpu: "100m", memory: "128Mi" }
+            limits: { cpu: "500m", memory: "256Mi" }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: contest-node-svc
+  namespace: contest
+  annotations:
+    service.beta.kubernetes.io/ncloud-load-balancer-layer-type: "nlb" # nlb or nplb
+    service.beta.kubernetes.io/ncloud-load-balancer-internal: "false" # 외부공개(false) / 내부전용(true)
+spec:
+  type: LoadBalancer
+  selector: { app: contest-node }
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8000
